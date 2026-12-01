@@ -1,0 +1,41 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Quadrado Mágico</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#000;color:white;font-family:Arial,sans-serif;display:grid;place-items:center;min-height:100vh}main{width:min(100%,1100px)}svg{width:100%;display:block;background:black}text{text-anchor:middle;dominant-baseline:middle}.math{font-family:Cambria,'Times New Roman',serif}.controls{display:flex;justify-content:center;gap:12px;padding:12px;flex-wrap:wrap}button{background:#F8D2DA;color:#2A415B;border:0;border-radius:7px;padding:10px 20px;font-size:16px;cursor:pointer}button:disabled{opacity:.5}rect.cell{transition:fill .8s} </style></head>
+<body><main><svg id="scene" viewBox="0 0 1280 720" role="img" aria-label="Animação do quadrado mágico com potências de base três"></svg><div class="controls"><button id="start">Iniciar</button><button id="pause" disabled>Pausar</button><button id="restart">Reiniciar</button></div></main>
+<script>
+const rosa='#F8D2DA', azul='#2A415B', destaque='#E982AD';
+const svg=document.querySelector('#scene'), ns='http://www.w3.org/2000/svg';
+const expoentes=[8,1,6,3,5,7,4,9,2];
+const etapas=[[[6,7,8],7,'15 − 4 − 2 = 9'],[[0,3,6],3,'15 − 8 − 4 = 3'],[[2,4,6],2,'15 − 5 − 4 = 6'],[[3,4,5],5,'15 − 3 − 5 = 7'],[[0,1,2],1,'15 − 8 − 6 = 1']];
+const supers='⁰¹²³⁴⁵⁶⁷⁸⁹';
+const pow=n=>'3'+String(n).split('').map(d=>supers[+d]).join('');
+let run=0, paused=false, running=false, animations=new Set();
+function el(tag,attrs={},parent=svg){const e=document.createElementNS(ns,tag);for(const [k,v] of Object.entries(attrs))e.setAttribute(k,v);parent.append(e);return e;}
+function txt(s,x,y,size,color='white',math=false,parent=svg){const e=el('text',{x,y,'font-size':size,fill:color,class:math?'math':''},parent);e.textContent=s;return e;}
+function check(id){if(id!==run)throw new Error('cancelled');}
+async function wait(ms,id){let elapsed=0,last=performance.now();while(elapsed<ms){await new Promise(requestAnimationFrame);check(id);let now=performance.now();if(!paused)elapsed+=Math.min(now-last,100);last=now;}}
+async function anim(e,frames,ms,id){check(id);const a=e.animate(frames,{duration:ms,fill:'forwards',easing:'ease-in-out'});animations.add(a);if(paused)a.pause();try{await a.finished;check(id);}finally{animations.delete(a);}}
+const fadeIn=(e,id,ms=1000)=>anim(e,[{opacity:0},{opacity:1}],ms,id);
+const fadeOut=(e,id,ms=1000)=>anim(e,[{opacity:1},{opacity:0}],ms,id);
+async function write(e,id,ms=1000){const b=e.getBBox(),clip=el('clipPath',{id:'clip'+Math.random().toString(36).slice(2)}),r=el('rect',{x:b.x-5,y:b.y-5,width:b.width+10,height:b.height+10},clip);e.setAttribute('clip-path',`url(#${clip.id})`);await anim(r,[{transform:'scaleX(0)',transformOrigin:`${b.x-5}px 0px`},{transform:'scaleX(1)',transformOrigin:`${b.x-5}px 0px`}],ms,id);e.removeAttribute('clip-path');clip.remove();}
+function reset(){run++;for(const a of animations)a.cancel();animations.clear();svg.replaceChildren();paused=false;running=false;document.querySelector('#pause').textContent='Pausar';document.querySelector('#pause').disabled=true;document.querySelector('#start').disabled=false;}
+function cover(){const g=el('g');txt('Quadrado Mágico',640,320,88,rosa,false,g);return g;}
+async function play(){reset();const id=run;running=true;document.querySelector('#start').disabled=true;document.querySelector('#pause').disabled=false;try{
+const c=cover(),[ct]=c.children;await write(ct,id,2000);await wait(3000,id);await fadeOut(c,id);c.remove();
+const intro=el('g');txt('O que é um quadrado mágico?',640,155,55,rosa,false,intro);txt('É uma grade quadrada em que a soma dos números',640,285,36,'white',false,intro);txt('de cada linha, coluna e diagonal é sempre a mesma.',640,340,36,'white',false,intro);txt('Neste desafio, usamos potências de base 3:',640,450,36,rosa,false,intro);txt('a soma dos expoentes deve ser sempre 15.',640,505,36,'white',false,intro);await write(intro,id,2500);await wait(6500,id);await fadeOut(intro,id);intro.remove();
+const title=txt('Quadrado Mágico',640,65,54,rosa);await write(title,id);
+const grid=el('g'),cells=[],powers=[];for(let i=0;i<9;i++){let x=370+i%3*180,y=115+Math.floor(i/3)*120;cells.push(el('rect',{x,y,width:180,height:120,fill:rosa,stroke:azul,'stroke-width':3,class:'cell'},grid));}
+await anim(grid,[{opacity:0},{opacity:1}],2000,id);
+for(let i=0;i<9;i++){const p=txt('',460+i%3*180,175+Math.floor(i/3)*120,73,azul,true);p.setAttribute('dominant-baseline','central');const base=el('tspan',{},p);base.textContent='3';const exp=el('tspan',{'font-size':44,dy:-31},p);exp.textContent=expoentes[i];p.style.opacity='0';powers.push(p);}
+async function reveal(i,scale=false){const p=powers[i];p.style.opacity='';await anim(p,scale?[{opacity:0,transform:'scale(.5)',transformBox:'fill-box',transformOrigin:'center'},{opacity:1,transform:'scale(1)',transformBox:'fill-box',transformOrigin:'center'}]:[{opacity:0},{opacity:1}],1000,id);}
+await Promise.all([0,4,6,8].map(i=>reveal(i)));
+async function message(s,size,hold,color='white',math=false){const t=txt(s,640,645,size,color,math);await write(t,id);await wait(hold,id);await fadeOut(t,id);t.remove();}
+await message('A soma dos expoentes deve ser sempre 15.',42,4000);
+for(const [group,pos,calc] of etapas){for(const i of group)cells[i].setAttribute('fill',destaque);await wait(1000,id);const t=txt(group.map(i=>i===pos?'?':expoentes[i]).join(' + ')+' = 15',640,565,56,'white',true);await write(t,id);await wait(2000,id);await reveal(pos,true);t.textContent=group.map(i=>expoentes[i]).join(' + ')+' = 15';await wait(2000,id);for(const i of group)cells[i].setAttribute('fill',rosa);await fadeOut(t,id);t.remove();}
+for(const group of [[0,1,2],[3,4,5],[6,7,8],[0,3,6],[1,4,7],[2,5,8],[0,4,8],[2,4,6]]){for(const i of group)cells[i].setAttribute('fill',destaque);const t=txt(group.map(i=>expoentes[i]).join(' + ')+' = 15',640,565,56,'white',true);await write(t,id);await wait(1800,id);await fadeOut(t,id,400);t.remove();for(const i of group)cells[i].setAttribute('fill',rosa);}
+const final=txt('Soma dos expoentes = 15',640,565,48,rosa,true);await write(final,id);await wait(5000,id);
+}catch(e){if(id===run)console.error(e);}finally{if(id===run){running=false;document.querySelector('#start').disabled=false;document.querySelector('#pause').disabled=true;}}}
+document.querySelector('#start').onclick=play;document.querySelector('#restart').onclick=play;document.querySelector('#pause').onclick=()=>{if(!running)return;paused=!paused;for(const a of animations)paused?a.pause():a.play();document.querySelector('#pause').textContent=paused?'Continuar':'Pausar';};cover();
+</script></body></html>
